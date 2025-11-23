@@ -1,0 +1,44 @@
+<h3>Checkout</h3>
+
+<div id="checkout-form" class="card p-3">
+  <h5>Payment</h5>
+  <div class="mb-2">
+    <label>Payment Method</label>
+    <select id="payment-method" class="form-control">
+      <option value="card">Card</option>
+      <option value="paypal">PayPal (simulated)</option>
+    </select>
+  </div>
+
+  <div id="card-fields">
+    <input id="card-number" placeholder="Card number" class="form-control mb-2">
+    <input id="card-exp" placeholder="MM/YY" class="form-control mb-2">
+    <input id="card-cvc" placeholder="CVC" class="form-control mb-2">
+  </div>
+
+  <button id="pay-btn" class="btn btn-primary">Pay Now</button>
+  <div id="payment-feedback" class="mt-2"></div>
+</div>
+
+<script>
+$(document).on('turbolinks:load', function(){
+  $('#pay-btn').on('click', function(e){
+    e.preventDefault();
+    var payment_method = $('#payment-method').val();
+    var data = { payment_method: payment_method, authenticity_token: AUTH_TOKEN };
+
+    // simulate AJAX payment processing
+    $.ajax({
+      url: '/orders',
+      method: 'POST',
+      data: data,
+      success: function(resp){
+        window.location = '/orders/' + resp.order_id;
+      },
+      error: function(xhr){
+        $('#payment-feedback').html('<div class="alert alert-danger">' + (xhr.responseJSON.error || 'Payment failed') + '</div>');
+      }
+    });
+  });
+});
+</script>

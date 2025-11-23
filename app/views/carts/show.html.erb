@@ -1,0 +1,93 @@
+<div class="row">
+  <div class="col-md-8">
+    <h3>Your Cart</h3>
+    <table class="table" id="cart-table">
+      <thead><tr><th>Product</th><th>Price</th><th>Qty</th><th>Line</th><th></th></tr></thead>
+      <tbody>
+        <% @cart.cart_items.each do |ci| %>
+          <tr data-id="<%= ci.id %>">
+            <td><%= ci.product.name %></td>
+            <td>$<%= ci.price %></td>
+            <td>
+              <input type="number" class="form-control qty-input" value="<%= ci.quantity %>" min="1" data-item-id="<%= ci.id %>">
+            </td>
+            <td class="line-total">$<%= (ci.price * ci.quantity).round(2) %></td>
+            <td><button class="btn btn-sm btn-danger remove-item" data-id="<%= ci.id %>">Remove</button></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+
+    <div class="mb-3">
+      <input id="discount-code" class="form-control d-inline-block w-50" placeholder="Promo code"/>
+      <button id="apply-discount" class="btn btn-secondary">Apply</button>
+      <div id="discount-feedback" class="mt-2"></div>
+    </div>
+
+    <a href="<%= new_order_path %>" class="btn btn-success">Checkout</a>
+  </div>
+
+  <div class="col-md-4">
+    <div id="cart-summary" class="card p-3">
+      <h5>Summary</h5>
+      <p>Subtotal: <span id="subtotal">$<%= @cart.cart_items.sum { |i| i.price * i.quantity }.round(2) %></span></p>
+      <p>Discount: <span id="discount">$0.00</span></p>
+      <p>Tax: <span id="tax">$0.00</span></p>
+      <hr>
+      <p><strong>Total: <span id="total">$<%= @cart.cart_items.sum { |i| i.price * i.quantity }.round(2) %></span></strong></p>
+    </div>
+  </div>
+</div>
+
+<script>
+$(document).on('turbolinks:load', function(){
+  function recalcTotals(data) {
+    $('#subtotal').text('$' + (data.subtotal_cents/100).toFixed(2));
+    $('#discount').text('$' + ( (data.discount_cents||0) /100 ).toFixed(2));
+    $('#tax').text('$' + ( (data.tax_cents||0) /100 ).toFixed(2));
+    $('#total').text('$' + ( (data.total_cents||0) /100 ).toFixed(2));
+  }
+
+  // qty change
+  $('.qty-input').on('change', function(){
+    var id = $(this).data('item-id');
+    var q = $(this).val();
+    $.ajax({
+      url: "/cart_items/" + id,
+      method: 'PATCH',
+      data: { quantity: q, authenticity_token: AUTH_TOKEN },
+      success: function(resp) { recalcTotals(resp.totals); }
+    });
+  });
+
+  // remove item
+  $('.remove-item').on('click', function(){
+    var id = $(this).data('id');
+    $.ajax({
+      url: '/cart_items/' + id,
+      method: 'DELETE',
+      data: { authenticity_token: AUTH_TOKEN },
+      success: function(resp) { location.reload(); }
+    });
+  });
+
+  // apply discount
+  $('#apply-discount').on('click', function(){
+    var code = $('#discount-code').val();
+    $.post('/cart/apply_discount', { code: code, authenticity_token: AUTH_TOKEN })
+      .done(function(resp) {
+        $('#discount-feedback').html('<div class="alert alert-success">Discount applied.</div>');
+        recalcTotals(resp.totals);
+      })
+      .fail(function(xhr) {
+        $('#discount-feedback').html('<div class="alert alert-danger">'+ xhr.responseJSON.error +'</div>');
+      });
+  });
+
+  // initial totals load
+  $.get('/cart', function(html) {
+    var data = $(html).find('#cart-totals-json').text();
+    if(data) recalcTotals(JSON.parse(data));
+  });
+});
+</script>
